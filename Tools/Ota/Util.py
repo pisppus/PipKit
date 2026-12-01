@@ -1,27 +1,29 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 
-def find_platformio_esptool() -> Path | None:
-    override = os.environ.get("PIPGUI_ESPTOOL", "").strip()
+def find_esptool() -> list[str] | None:
+    override = os.environ.get("PIPKIT_ESPTOOL", "").strip()
     if override:
         p = Path(override)
         if p.exists():
-            return p
+            return [sys.executable, str(p)] if p.suffix == ".py" else [str(p)]
 
-    home = Path.home()
-    candidates = [
-        home / ".platformio" / "packages" / "tool-esptoolpy" / "esptool.py",
-        home / ".platformio" / "penv" / ("Scripts" if os.name == "nt" else "bin") / "esptool.py",
-        home / ".platformio" / "penv" / ("Scripts" if os.name == "nt" else "bin") / "esptool",
-    ]
-    for c in candidates:
-        if c.exists():
-            return c
+    try:
+        import esptool
+
+        return [sys.executable, "-m", "esptool"]
+    except Exception:
+        pass
+
+    exe = shutil.which("esptool.py") or shutil.which("esptool")
+    if exe:
+        return [exe]
     return None
 
 
@@ -34,13 +36,13 @@ def validate_esp_image(bin_path: Path, *, chip: str = "esp32s3", verbose: bool =
             f"[ota] firmware does not look like an ESP app image (magic=0x{data0[0]:02x}, expected 0xE9): {bin_path}"
         )
 
-    esptool = find_platformio_esptool()
+    esptool = find_esptool()
     if not esptool:
         if verbose:
             print("[ota] esptool not found; skipped deep image validation")
         return
 
-    cmd = [sys.executable, str(esptool), "--chip", chip, "image_info", str(bin_path)]
+    cmd = [*esptool, "--chip", chip, "image_info", str(bin_path)]
     p = subprocess.run(cmd, capture_output=not verbose, text=True)
     if p.returncode != 0:
         msg = (p.stderr or p.stdout or "").strip()
@@ -143,7 +145,7 @@ def version_to_build(major: int, minor: int, patch: int) -> int:
 
 
 def manifest_sig_payload(title: str, version: str, build: int, size: int, sha256_hex: str, url: str, desc: str) -> bytes:
-    prefix = b"pipgui-ota-manifest"
+    prefix = b"pipkit-ota-manifest"
     t = title.strip()
     v = version.strip()
     if not t:

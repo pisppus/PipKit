@@ -1,10 +1,4 @@
-﻿"""Font generator config.
-
-Keys in FONTS must match the basename of the .ttf file in Tools/Fonts/TTF.
-Example: Tools/Fonts/TTF/krona-one.ttf -> key "krona-one".
-"""
-
-# Preset glyph sets - uncomment what you need in FONTS below
+﻿# Preset glyph sets - uncomment what you need in FONTS below
 LATIN   = [32, 126]           # Basic ASCII (space ~)
 CYRILLIC = [0x0410, 0x044F]   # Russian А-я
 EXTRA   = [0x0401, 0x0451, 0x2116, 0x20BD, 0x00B0]  # Ёё№₽°

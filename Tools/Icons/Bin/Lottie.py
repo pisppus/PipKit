@@ -29,7 +29,7 @@ from Psdf import (
 
 
 def _out_icons_dir(project_dir: str) -> str:
-    return os.path.join(project_dir, "lib", "PipKit", "PipGUI", "Graphics", "Text", "Icons")
+    return os.path.join(project_dir, "PipKit", "Graphics", "Text", "Icons")
 
 
 def _work_dir(project_dir: str) -> str:
@@ -73,7 +73,7 @@ def stamp_fragment(project_dir: str, json_files: list[str]) -> str:
     icons_sources_dir = os.path.join(project_dir, "Tools", "Icons", "Sources")
     common_path = os.path.join(_THIS_DIR, "Common.py")
     psdf_path = os.path.join(project_dir, "Tools", "Psdf.py")
-    stroke_steps = os.environ.get("PIPGUI_STROKE2PATH_STEPS", "2048")
+    stroke_steps = os.environ.get("PIPKIT_STROKE2PATH_STEPS", "2048")
     parts = [
         "icons_animated_project_v2",
         _hash_file(os.path.abspath(__file__)),
@@ -87,7 +87,7 @@ def stamp_fragment(project_dir: str, json_files: list[str]) -> str:
 
 
 def _debug_artifacts_enabled() -> bool:
-    return os.environ.get("PIPGUI_PSDF_DEBUG", "0").strip().lower() in ("1", "true", "yes", "on")
+    return os.environ.get("PIPKIT_PSDF_DEBUG", "0").strip().lower() in ("1", "true", "yes", "on")
 
 
 def _remove_if_exists(path: str) -> None:
@@ -351,7 +351,7 @@ def _gen_anim_metrics_hpp(animated_icons, glyph_boxes, frames, layers, atlas_w, 
     out.append("#pragma once\n")
     out.append("#include <cstdint>\n")
     out.append("\nextern const uint8_t animIcons[];\n")
-    out.append("\nnamespace pipgui\n{\nnamespace psdf_anim\n{")
+    out.append("\nnamespace pipkit\n{\nnamespace psdf_anim\n{")
     out.append(f"\ninline constexpr uint16_t AtlasWidth = {atlas_w};")
     out.append(f"\ninline constexpr uint16_t AtlasHeight = {atlas_h};")
     out.append(f"\ninline constexpr float DistanceRange = {_fmt_f(float(pxrange))}f;")
@@ -402,13 +402,13 @@ def _gen_anim_metrics_hpp(animated_icons, glyph_boxes, frames, layers, atlas_w, 
     out.append("\n};\n")
     out.append("}\n}\n")
 
-    out.append("\nnamespace pipgui\n{\n")
-    out.append("using AnimatedIconId = ::pipgui::psdf_anim::AnimatedIconId;\n")
+    out.append("\nnamespace pipkit\n{\n")
+    out.append("using AnimatedIconId = ::pipkit::psdf_anim::AnimatedIconId;\n")
     for icon in animated_icons:
-        out.append(f"inline constexpr AnimatedIconId Animated{icon['name']} = ::pipgui::psdf_anim::Animated{icon['name']};\n")
+        out.append(f"inline constexpr AnimatedIconId Animated{icon['name']} = ::pipkit::psdf_anim::Animated{icon['name']};\n")
     out.append("}\n\n")
     for icon in animated_icons:
-        out.append(f"inline constexpr pipgui::AnimatedIconId {icon['alias']} = ::pipgui::psdf_anim::Animated{icon['name']};\n")
+        out.append(f"inline constexpr pipkit::AnimatedIconId {icon['alias']} = ::pipkit::psdf_anim::Animated{icon['name']};\n")
     return "".join(out)
 
 
@@ -493,7 +493,7 @@ def generate(project_dir: str, icons_sources_dir: str, icons_exe: str, icon_px: 
                             "icon_px": icon_px,
                             "pxrange": pxrange,
                             "comp": [comp_w, comp_h],
-                            "stroke_steps": os.environ.get("PIPGUI_STROKE2PATH_STEPS", "2048"),
+                            "stroke_steps": os.environ.get("PIPKIT_STROKE2PATH_STEPS", "2048"),
                         },
                         sort_keys=True,
                     ),
@@ -507,7 +507,7 @@ def generate(project_dir: str, icons_sources_dir: str, icons_exe: str, icon_px: 
                 if stroke_to_path_svg(
                     raw_svg_path,
                     stroked_svg_path,
-                    step_env="PIPGUI_STROKE2PATH_STEPS",
+                    step_env="PIPKIT_STROKE2PATH_STEPS",
                     default_steps=2048,
                     min_steps=256,
                     max_steps=16384,

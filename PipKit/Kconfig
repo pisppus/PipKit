@@ -1,0 +1,222 @@
+menu "PipKit"
+
+    menu "Firmware"
+
+        config PIPKIT_FIRMWARE_TITLE
+            string "Firmware title"
+            default "PipKit"
+            help
+                Name of the firmware shown on the boot, update and error
+                screens.
+
+        config PIPKIT_FIRMWARE_VERSION
+            string "Firmware version"
+            default "2.0.0"
+            help
+                Version of the firmware in major.minor.patch form. OTA
+                updates compare it with the version on the server to decide
+                whether an update is newer.
+
+    endmenu
+
+    menu "Display"
+        depends on !PIPCORE_DISPLAY_NONE
+
+        config PIPKIT_DISPLAY_WIDTH
+            int "Panel width"
+            range 16 2048
+            default 320
+            help
+                Width of the panel in its native orientation, before
+                rotation. The rotation itself and the panel color settings
+                are in PipCore -> Display.
+
+        config PIPKIT_DISPLAY_HEIGHT
+            int "Panel height"
+            range 16 2048
+            default 480
+            help
+                Height of the panel in its native orientation, before
+                rotation.
+
+        config PIPKIT_DISPLAY_SPI_HZ
+            int "SPI clock (Hz)"
+            range 1000000 80000000
+            default 80000000
+            help
+                Clock of the SPI bus to the panel. Lower it if the picture
+                shows noise or wrong pixels on long wires.
+
+        menu "Pins"
+
+            config PIPKIT_DISPLAY_PIN_MOSI
+                int "MOSI"
+                range -1 48
+                default 6
+                help
+                    SPI data line. -1 uses the default SPI pin of the chip.
+
+            config PIPKIT_DISPLAY_PIN_SCLK
+                int "SCLK"
+                range -1 48
+                default 5
+                help
+                    SPI clock line. -1 uses the default SPI pin of the chip.
+
+            config PIPKIT_DISPLAY_PIN_CS
+                int "CS"
+                range -1 48
+                default 7
+                help
+                    Chip select. -1 uses the default SPI pin of the chip.
+
+            config PIPKIT_DISPLAY_PIN_DC
+                int "DC"
+                range 0 48
+                default 8
+                help
+                    Data/command line.
+
+            config PIPKIT_DISPLAY_PIN_RST
+                int "RST"
+                range -1 48
+                default -1
+                help
+                    Reset line. -1 if it is not connected.
+
+            config PIPKIT_DISPLAY_PIN_BL
+                int "Backlight"
+                range -1 48
+                default -1
+                help
+                    PWM backlight control. -1 if the backlight is always on.
+                    When set, brightness is controlled with setBrightness().
+
+        endmenu
+
+    endmenu
+
+    menu "Interface"
+
+        config PIPKIT_STATUS_BAR
+            bool "Status bar"
+            default y
+            help
+                Strip at the top or bottom of the screen with text, icons
+                and a battery indicator. When off, the status bar code is
+                not compiled and its methods do nothing.
+
+    endmenu
+
+    menu "Screenshots"
+
+        config PIPKIT_SCREENSHOTS
+            bool "Screenshots"
+            default y
+            help
+                Capture of the current frame. Needs the full screen sprite
+                mode (not tiled rendering).
+
+        choice PIPKIT_SCREENSHOT_TARGET
+            prompt "Screenshot target"
+            depends on PIPKIT_SCREENSHOTS
+            default PIPKIT_SCREENSHOT_TARGET_FLASH
+            help
+                Where captured frames go.
+            config PIPKIT_SCREENSHOT_TARGET_SERIAL
+                bool "Serial port"
+                help
+                    Frames are sent compressed over the console port and
+                    saved on the computer by Tools/Screenshots.
+            config PIPKIT_SCREENSHOT_TARGET_FLASH
+                bool "Flash gallery"
+                help
+                    Frames are stored on the storage partition and shown in
+                    the built-in gallery. Needs storage support in PipCore.
+        endchoice
+
+        config PIPKIT_SCREENSHOT_MODE
+            int
+            default 1 if PIPKIT_SCREENSHOT_TARGET_SERIAL
+            default 2 if PIPKIT_SCREENSHOT_TARGET_FLASH
+            default 0
+
+    endmenu
+
+    menu "Network"
+
+        config PIPKIT_WIFI
+            bool "WiFi"
+            depends on PIPCORE_ENABLE_WIFI
+            default y
+            help
+                Connection to a WiFi network with the credentials below.
+                Needs WiFi support in PipCore.
+
+        config PIPKIT_WIFI_SSID
+            string "WiFi network name"
+            depends on PIPKIT_WIFI
+            default "admin"
+
+        config PIPKIT_WIFI_PASSWORD
+            string "WiFi password"
+            depends on PIPKIT_WIFI
+            default "123456"
+
+        config PIPKIT_OTA
+            bool "OTA updates"
+            depends on PIPCORE_ENABLE_OTA
+            default y
+            help
+                Checking for and installing firmware updates over WiFi.
+                Needs OTA support in PipCore.
+
+        config PIPKIT_OTA_PROJECT_URL
+            string "Update server URL"
+            depends on PIPKIT_OTA
+            default "https://example.com/fw/PipKit"
+            help
+                Address of the folder with the update manifests published by
+                Tools/Ota.
+
+        config PIPKIT_OTA_ED25519_PUBKEY_HEX
+            string "Update signing public key"
+            depends on PIPKIT_OTA
+            default "0000000000000000000000000000000000000000000000000000000000000000"
+            help
+                Ed25519 public key as 64 hex characters, created by
+                Tools/Ota. Updates whose signature does not match it are
+                rejected.
+
+    endmenu
+
+    menu "Debug"
+
+        config PIPKIT_DEBUG_METRICS
+            bool "Metrics overlay"
+            default n
+            help
+                Shows FPS, frame time and memory use in the status bar and
+                logs allocations to the console port.
+
+        config PIPKIT_DEBUG_DIRTY_RECTS
+            bool "Show redrawn areas"
+            default n
+            help
+                Outlines the parts of the screen redrawn in each frame.
+
+        config PIPKIT_DEBUG_OVERDRAW
+            bool "Overdraw map"
+            default n
+            help
+                Colors pixels by how many times they were drawn in a frame.
+
+        config PIPKIT_DEBUG_LAYOUT_BOUNDS
+            bool "Layout bounds"
+            default n
+            help
+                Outlines widget and layout boxes.
+
+    endmenu
+
+endmenu

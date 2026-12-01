@@ -4,4 +4,4 @@ fonts_psdf_cfg_v6
 2593894349eadd0b3a512b07657c81f221c8a10f366b300755496f02de3bfc7b
 a2cd9594afbedd3fab48088d479fb327a9b0c97dfbcd10771cc763d311dabcab
 ef378bd2c051b2f017456775fcf69e63083ff171291234c0c3372f689e3267e1
-{"charset": "C:\\Users\\Pisppus\\Documents\\PlatformIO\\Projects\\PipKit2\\Tools\\Fonts\\PSDF\\KronaOne\\charset.txt", "font": "C:\\Users\\Pisppus\\Documents\\PlatformIO\\Projects\\PipKit2\\Tools\\Fonts\\TTF\\krona-one.ttf", "potr": "1", "pxrange": "8", "size": "48", "type": "psdf"}
+{"charset": "C:\\Users\\Pisppus\\Documents\\PlatformIO\\Projects\\PipKit\\Tools\\Fonts\\PSDF\\KronaOne\\charset.txt", "font": "C:\\Users\\Pisppus\\Documents\\PlatformIO\\Projects\\PipKit\\Tools\\Fonts\\TTF\\krona-one.ttf", "potr": "1", "pxrange": "8", "size": "48", "type": "psdf"}

@@ -1,294 +1,180 @@
-# PipKit API
+# PipKit 2.0.0 - API Reference
 
-Этот файл описывает актуальный публичный API `PipGUI` и `PipCore`, который есть в коде проекта.
+Embedded GUI-библиотека для ESP-IDF поверх ядра PipCore: экраны и навигация, виджеты, текст с SDF-шрифтами и иконками, фигуры, градиенты, blur и glow, статус-бар, уведомления, скриншоты, Wi-Fi и OTA. Рисует в полный буфер экрана или, если памяти мало, тайлами.
 
-## Требования к компиляции (PlatformIO)
+## Содержание
 
-`PipKit` использует C++17. Для PlatformIO добавьте в `platformio.ini`:
-
-```ini
-build_unflags =
-    -std=gnu++11
-build_flags =
-    -std=gnu++17
-```
-
----
-
-# 1. Build-time флаги
-
-Низкий слой `PipCore` выбирает платформу, драйвер дисплея и optional backend-модули на этапе компиляции.
-Эти флаги задаются в `include/config.hpp`.
-
-- `PIPCORE_DISPLAY`
-  - пример: `#define PIPCORE_DISPLAY ST7789`
-  - поддерживаемые дисплеи: `ST7789`, `ILI9488`, `SIMULATOR`
-- `PIPCORE_PLATFORM`
-  - пример: `#define PIPCORE_PLATFORM ESP32`
-  - поддерживаемые платформы: `ESP32`, `DESKTOP`
-- `PIPCORE_ENABLE_PREFS`
-  - `0` или `1`
-- `PIPCORE_ENABLE_WIFI`
-  - `0` или `1`
-- `PIPCORE_ENABLE_OTA`
-  - `0` или `1`
-- `PIPCORE_OTA_PROJECT_URL`
-  - базовый OTA URL для core-level OTA backend
-
-Пример через `include/config.hpp`:
-
-```cpp
-#define PIPCORE_PLATFORM ESP32
-#define PIPCORE_DISPLAY ST7789
-#define PIPCORE_ENABLE_PREFS 1
-#define PIPCORE_ENABLE_WIFI 1
-#define PIPCORE_ENABLE_OTA 1
-#define PIPCORE_OTA_PROJECT_URL "https://example.com/fw/PipGUI"
-```
-
-Пример для `ILI9488`:
-
-```cpp
-#define PIPCORE_PLATFORM ESP32
-#define PIPCORE_DISPLAY ILI9488
-#define PIPCORE_ENABLE_PREFS 1
-#define PIPCORE_ENABLE_WIFI 1
-#define PIPCORE_ENABLE_OTA 1
-#define PIPCORE_OTA_PROJECT_URL "https://example.com/fw/PipGUI"
-```
-
-Что важно:
-
-- по умолчанию optional-модули `PipCore` выключены
-- если внешний код использует `pipcore::net::*` при `PIPCORE_ENABLE_WIFI=0`, сборка падает на этапе компиляции
-- если внешний код использует `pipcore::ota::*` при `PIPCORE_ENABLE_OTA=0`, сборка тоже падает на этапе компиляции
-- это намеренное поведение: выключенный модуль нельзя использовать "молча"
-- `PIPGUI_*` и `PIPCORE_*` это разные слои конфигурации: GUI и Core соответственно
-- если `PipGUI` реально использует Wi-Fi / OTA, соответствующие `PIPCORE_ENABLE_*` тоже должны быть включены явно
+- [1. Установка](#1-установка)
+- [2. Конфигурация (Kconfig)](#2-конфигурация-kconfig)
+- [3. Быстрый старт](#3-быстрый-старт)
+- [4. Инициализация](#4-инициализация)
+- [5. Логотип](#5-логотип)
+- [6. Базовые helpers](#6-базовые-helpers)
+- [7. Layout](#7-layout)
+- [8. Текст, шрифты и иконки](#8-текст-шрифты-и-иконки)
+- [9. Фигуры](#9-фигуры)
+- [10. Градиенты](#10-градиенты)
+- [11. Эффекты](#11-эффекты)
+- [12. Экраны и цикл](#12-экраны-и-цикл)
+- [13. Статус-бар](#13-статус-бар)
+- [14. Виджеты](#14-виджеты)
+- [15. Списки и плитки](#15-списки-и-плитки)
+- [16. Графики](#16-графики)
+- [17. Уведомления, toast и ошибки](#17-уведомления-toast-и-ошибки)
+- [18. Скриншоты](#18-скриншоты)
+- [19. Wi-Fi](#19-wi-fi)
+- [20. OTA обновления прошивки](#20-ota-обновления-прошивки)
+- [21. Симулятор](#21-симулятор)
 
 ---
 
-# 2. Desktop simulator
+## 1. Установка
 
-Симулятор нужен для локального прогона GUI на Windows/Linux.
-Он собирает проект в desktop-конфигурации и подменяет platform/display слой на `DESKTOP + SIMULATOR`.
+`PipKit` - компонент ESP-IDF (>= 6.0, C++23 `gnu++2b`). Ядро `pisppus/pipcore` подключается автоматически как зависимость.
 
-Windows:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\Tools\Simulator\Windows\Sim.ps1
-```
-
-Linux:
+**Вариант 1 - из реестра компонентов.** В папке приложения:
 
 ```bash
-./Tools/Simulator/Linux/Sim.sh
+idf.py add-dependency "pisppus/PipKit^2.0.0"
 ```
 
-Полезные варианты:
+Компонент-менеджер сам скачает PipKit, ядро PipCore и их зависимости при первой сборке - вручную ничего ставить не нужно.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\Tools\Simulator\Windows\Sim.ps1 -Debug
-powershell -ExecutionPolicy Bypass -File .\Tools\Simulator\Windows\Sim.ps1 -NoRun
-powershell -ExecutionPolicy Bypass -File .\Tools\Simulator\Windows\Sim.ps1 -InstallDeps
+**Вариант 2 - как локальный компонент.** Скопируйте (или подключите сабмодулем) папку `PipKit/` в проект и добавьте её в поиск компонентов в корневом `CMakeLists.txt`:
+
+```cmake
+set(EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}/PipKit")
 ```
 
-```bash
-./Tools/Simulator/Linux/Sim.sh --debug
-./Tools/Simulator/Linux/Sim.sh --no-run
-./Tools/Simulator/Linux/Sim.sh --install-deps
+Затем подключите компонент в приложении как обычно:
+
+```cmake
+idf_component_register(SRCS "main.cpp" REQUIRES PipKit)
 ```
 
-Что делает:
+**Подготовка проекта.** В `menuconfig` выберите драйвер и настройки панели в `PipCore → Display`, размер и пины - в `PipKit → Display`. Для OTA нужна таблица разделов с двумя OTA-слотами, для галереи скриншотов - раздел хранилища.
 
-- при `Debug` собирает debug-вариант
-- при `NoRun` / `--no-run` только собирает исполняемый файл без запуска
-- если wxWidgets ещё не установлен в `.sim/deps`, Windows скрипт сам вызывает `Tools/Simulator/Windows/Sim-Deps.ps1`
-
-`/Sim-Deps.ps1` и `/Sim-Deps.sh` это отдельная подготовка simulator-зависимостей:
-
-- Windows: ставит/обновляет локальный `vcpkg` в `.sim/deps/vcpkg`, ставит `wxwidgets:x64-windows-release`
-- Linux: ставит системные пакеты через доступный менеджер пакетов (`apt`, `dnf`, `pacman`, `zypper`), включая CMake/Ninja/wxWidgets/ffmpeg
-
-Что важно по окружению:
-
-- Windows использует Visual Studio C++ toolchain и wxWidgets из локального vcpkg
-- Linux использует системный C++ toolchain, CMake/Ninja и системный wxWidgets
-- для simulator build `PipCore` сначала пытается подключить `config_sim.hpp`, а если его нет, использует обычный `config.hpp`
-- host-обвязка simulator-а живёт внутри `PipCore/Host/Desktop/`
-
-## 2.1. Build-time флаги simulator
-
-- `PIPGUI_SIM_SCALE`
-  - масштаб окна simulator относительно логического framebuffer
-  - по умолчанию `1`
-- `PIPGUI_SIM_PROJECT_NAME`
-  - опциональное название проекта для заголовка окна
-  - пример: `#define PIPGUI_SIM_PROJECT_NAME "Roma"`
-  - если не задано, заголовок будет просто `Simulator`
-- `PIPGUI_SIM_DEFAULT_WIDTH`
-  - fallback-ширина экрана симулятора, если проект не вызвал `configDisplay().size(...)`
-  - по умолчанию `480`
-- `PIPGUI_SIM_DEFAULT_HEIGHT`
-  - fallback-высота экрана симулятора, если проект не вызвал `configDisplay().size(...)`
-  - по умолчанию `320`
-- `PIPGUI_SIM_BTN_PREV_PIN`
-  - какой виртуальный пин считать кнопкой `Prev`
-  - по умолчанию `4`
-- `PIPGUI_SIM_BTN_NEXT_PIN`
-  - какой виртуальный пин считать кнопкой `Next`
-  - по умолчанию `20`
-- `PIPGUI_SIM_BTN_SELECT_PIN`
-  - какой виртуальный пин считать кнопкой `Select`
-  - по умолчанию `21`
-
-Пример:
+Весь публичный API доступен через один заголовок:
 
 ```cpp
-#define PIPCORE_PLATFORM DESKTOP
-#define PIPCORE_DISPLAY SIMULATOR
-
-#define PIPGUI_SIM_SCALE 2
-#define PIPGUI_SIM_PROJECT_NAME "Roma"
-#define PIPGUI_SIM_DEFAULT_WIDTH 320
-#define PIPGUI_SIM_DEFAULT_HEIGHT 240
-#define PIPGUI_SIM_BTN_PREV_PIN 16
-#define PIPGUI_SIM_BTN_NEXT_PIN 9
-#define PIPGUI_SIM_BTN_SELECT_PIN 21
+#include <PipKit.hpp>
 ```
-
-## 2.2. Управление в окне simulator
-
-- `Left` или `A` - кнопка `Prev`
-- `Right` или `D` - кнопка `Next`
-- `Enter` или `Space` - кнопка `Select`
-- клавиши `0..3` отправляются в serial input simulator-а как обычные символы
-
-В правой панели доступны настройки:
-
-- пауза/возобновление
-- шаг кадра вперёд и назад, с настраиваемым количеством кадров за один шаг
-- `Time scale` slider для замедления/ускорения simulator-clock
-- `SPI bottleneck` с частотами от 27 до 80 MHz;
-- RGB565 preview для просмотра как на 16-bit дисплее
-- Создание скриншотов в `.sim/shots/` (`PNG`, если доступен, `BMP`, если обработчик изображений недоступен)
-- Запись MP4 видео в `.sim/videos/` через `ffmpeg`
-- перезапуск симулятора
-- встроенная консоль для логирования снизу окна
-
-Под экраном рендера simulator показывает компактные метрики:
-
-- `Redrawn` - процент и количество пикселей, перерисованных за последний показанный кадр
-- `Heap / Peak` — приблизительный трекер SRAM для оценки дефицита памяти на стороне устройства
-- `Render CPU` - время подготовки последнего кадра на стороне процессора
-- `SPI estimate` - расчётное время передачи изменённых пикселей на текущей SPI частоте
-
-Ограничения и отличия от железа:
-
-- Это десктопная среда выполнения, а не потактный эмулятор ESP32
-- SPI throttling моделирует пропускную способность передачи данных на дисплей, но не эмулирует периферию DMA/SPI потактово
-- Тайминги, ввод и системные бэкенды могут отличаться от реального устройства
-- Скриншот/видео hotkeys simulator-а работают отдельно от встроенной скриншот-системы `PipGUI`
-- в simulator config по умолчанию выключены `PIPGUI_WIFI`, `PIPGUI_OTA` и built-in screenshots, даже если core-level backend оставлен включённым для совместимости сборки
-
-## 2.3. Что нужно проекту для симуляции
-
-Если проект пишет графику через `PipCore` / `PipGUI`, для simulator обычно достаточно следующего:
-
-- `config_sim.hpp`, где выбраны `PIPCORE_PLATFORM DESKTOP` и `PIPCORE_DISPLAY SIMULATOR`
-- host include path, чтобы компилятор видел `PipCore/Host/Desktop` compat-layer
-- desktop build script или CMake, который собирает:
-  - код `PipCore`
-  - код самого проекта
-  - `PipCore/Host/Desktop/src/Runner.cpp`
-  - `PipCore/Host/Desktop/src/Globals.cpp`
-
-Что важно:
-
-- если UI-код опирается только на `PipCore` / `PipGUI`, этого достаточно для графической симуляции
-- если проект использует прямые ESP32-only вызовы, для них всё равно нужны desktop stub/compat-реализации или абстракция через `PipCore`
 
 ---
 
-# 3. Инициализация
+## 2. Конфигурация (Kconfig)
 
-## 3.1. Конфигурация дисплея
+Все опции находятся в меню `PipKit`:
 
-Полный пример:
-
-```cpp
-ui.configDisplay()
-    .pins(11, 12, 10, 9, -1)   // mosi, sclk, cs, dc, rst
-    .size(240, 320)            // width, height
-    .hz(80000000)              // частота SPI
-    .order("RGB")              // "RGB" или "BGR"
-    .invert(true)              // инверсия панели
-    .swap(false)               // swap байтов RGB565
-    .offset(0, 0);             // смещение активной области
+```bash
+idf.py menuconfig → PipKit
 ```
 
-Минимальный пример:
+| Опция | Описание | По умолчанию |
+|---|---|---|
+| `PIPKIT_DISPLAY_WIDTH` / `PIPKIT_DISPLAY_HEIGHT` | Размер панели в родной ориентации (до поворота) | 320 / 480 |
+| `PIPKIT_DISPLAY_SPI_HZ` | Частота SPI | 80 МГц |
+| `PIPKIT_DISPLAY_PIN_MOSI`, `_SCLK`, `_CS`, `_DC`, `_RST` | Пины дисплея; `-1` для MOSI/SCLK/CS - пины SPI по умолчанию, для RST - не подключён | 6, 5, 7, 8, -1 |
+| `PIPKIT_DISPLAY_PIN_BL` | ШИМ подсветки; `-1` - подсветка всегда включена | -1 |
+| `PIPKIT_FIRMWARE_TITLE` | Название прошивки на экранах загрузки, обновления и ошибки | `"PipKit"` |
+| `PIPKIT_FIRMWARE_VERSION` | Версия прошивки `major.minor.patch`, OTA сравнивает её с версией на сервере | `"2.0.0"` |
+| `PIPKIT_STATUS_BAR` | [Статус-бар](#13-статус-бар); выключенный - методы ничего не делают | on |
+| `PIPKIT_SCREENSHOTS` | [Скриншоты](#18-скриншоты) | on |
+| `PIPKIT_SCREENSHOT_TARGET` | Куда идут кадры: `Serial port` / `Flash gallery` | Flash gallery |
+| `PIPKIT_WIFI` | Обслуживание [Wi-Fi](#19-wi-fi) в `ui.loop()` | on (требует WiFi в ядре) |
+| `PIPKIT_WIFI_SSID` / `PIPKIT_WIFI_PASSWORD` | Сеть и пароль | `"admin"` / `"123456"` |
+| `PIPKIT_OTA` | [OTA-обновления](#20-ota---обновления-прошивки) | on (требует OTA в ядре) |
+| `PIPKIT_OTA_PROJECT_URL` | Адрес папки с манифестами обновлений | `"https://example.com/fw/PipKit"` |
+| `PIPKIT_OTA_ED25519_PUBKEY_HEX` | Публичный ключ подписи обновлений, 64 hex-символа | нули |
+| `PIPKIT_DEBUG_METRICS` | FPS, время кадра и память в статус-баре, лог аллокаций в консоль | off |
+| `PIPKIT_DEBUG_DIRTY_RECTS` | Подсветка перерисованных областей | off |
+| `PIPKIT_DEBUG_OVERDRAW` | Карта перерисовки | off |
+| `PIPKIT_DEBUG_LAYOUT_BOUNDS` | Рамки виджетов и layout | off |
+
+> **Панель настраивается в ядре.** Драйвер, поворот, порядок цветов, инверсия и перестановка байтов задаются в `PipCore → Display`, размер, пины и частота SPI - в `PipKit → Display`.
+
+### Макросы для условной компиляции
+
+| Макрос | Значение |
+|---|---|
+| `PIPKIT_VERSION` | Версия библиотеки (`"2.0.0"`) |
+| `PIPKIT_STATUS_BAR`, `_SCREENSHOTS`, `_WIFI`, `_OTA` | Включена ли соответствующая часть (0/1) |
+| `PIPKIT_SCREENSHOT_MODE` | `0` - выключено, `1` - консольный порт, `2` - галерея во flash |
+| `PIPKIT_DEBUG_METRICS`, `_DIRTY_RECTS`, `_OVERDRAW`, `_LAYOUT_BOUNDS` | Включён ли отладочный режим (0/1) |
+| `PIPKIT_DISPLAY_WIDTH`, `_HEIGHT`, `_SPI_HZ`, `_PIN_*` | Параметры дисплея из `menuconfig` |
+| `PIPKIT_FIRMWARE_TITLE`, `PIPKIT_FIRMWARE_VERSION` | Строковые литералы из `menuconfig` |
+
+---
+
+## 3. Быстрый старт
+
+Минимальная программа: экран с текстом и навигация двумя кнопками. Дисплей настроен в `menuconfig` (см. [Установка](#1-установка)).
 
 ```cpp
-ui.configDisplay()
-    .pins(11, 12, 10, 9, -1)
-    .size(240, 320);
+#include <PipKit.hpp>
+
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
+
+using namespace pipkit;
+
+GUI ui;
+
+SCREEN(ScreenHome, 0)
+{
+    ui.clear(ui.rgb(8, 12, 16));
+    ui.drawText()
+        .font(WixMadeForDisplay, 24)
+        .text("Hello, PipKit")
+        .pos(center, 140)
+        .color(ui.rgb(255, 255, 255));
+}
+
+extern "C" void app_main()
+{
+    ui.begin();
+    ui.setScreen(ScreenHome);
+
+    Button next(40);
+    Button prev(18);
+    next.begin();
+    prev.begin();
+
+    while (true)
+    {
+        ui.loopWithInput(next, prev);
+        vTaskDelay(1);
+    }
+}
 ```
 
-Можно не писать и оставить display-specific дефолты core/drivers:
+---
 
-- `hz(freq)`:
-  - `ST7789` по умолчанию `80000000`
-  - `ILI9488` по умолчанию `60000000`
-- `order("RGB")`:
-  - `ST7789` по умолчанию `RGB`
-  - `ILI9488` по умолчанию `BGR`
-- `invert(bool)` по умолчанию `true`
-- `swap(bool)` по умолчанию `false`
-- `offset(x, y)` по умолчанию `(0, 0)`
+## 4. Инициализация
 
-Что важно:
+### Запуск GUI
 
-- если `hz(...)` или `order(...)` не заданы, используются именно дефолты выбранного драйвера в `PipCore`
-- это особенно важно для `ILI9488`, потому что его рабочие дефолты отличаются от `ST7789`
-
-Обязательно указать:
-
-- `pins(...)` задаёт пины SPI и управляющие пины дисплея.
-- `size(width, height)` задаёт логический размер панели.
-
-Пример для `ILI9488`:
+`begin()` запускает дисплей с параметрами из `menuconfig` и создаёт буфер экрана:
 
 ```cpp
-ui.configDisplay()
-    .pins(11, 12, 10, 9, 14)
-    .size(320, 480);
+ui.begin();
+ui.begin(1);
+ui.begin(1, true);
 ```
 
-## 3.2. Запуск GUI
+- `rotation` принимает значения `0..3`, по умолчанию - поворот из `PipCore → Display` (`PIPCORE_DISPLAY_ROTATION`).
+- `forceTiles = true` сразу включает tiled-mode.
 
-После конфигурации дисплея вызывается `begin()`:
-
-```cpp
-ui.begin(0);        // rotation: 0..3
-// ui.begin(0, true);  // forceTiles: принудительно включить tiled-mode (2 горизонтальных тайла)
-```
- 
-- `rotation` принимает значения `0..3`.
-- `forceTiles=true` включает tiled-mode даже если хватает памяти на полный screen-buffer.
-- если памяти не хватает для full canvas, библиотека автоматически уходит в tiled-mode.
-- при внутреннем GUI OOM библиотека сначала освобождает временные буферы и кэши, повторяет выделение и, если full canvas удержать всё равно нельзя, бесшовно деградирует в tiled-mode.
-- auto-tiled режим не является постоянным: когда runtime снова может выделить full canvas в спокойном кадре, он возвращает fullscreen rendering. `forceTiles=true` остаётся принудительным tiled-mode и обратно не повышается.
-- стартовый фон GUI фиксированно чёрный (`0x0000`).
+**Tiled-mode.** Обычно экран рисуется целиком в буфер и отправляется на дисплей. Если памяти на такой буфер не хватает, библиотека сама переходит в tiled-mode: экран рисуется по частям (двумя полосами), и памяти нужно вдвое меньше. Когда память освободится, библиотека сама вернётся к обычному режиму, если tiled-mode не был включён через `forceTiles`.
 
 Ограничения tiled-mode:
 
-- screen-transition анимации отключены (требуют полного screen-buffer).
-- dirty-redraw для повёрнутого tiled-frame сейчас не делается: при изменениях rotated tiled-screen перерисовывается целиком, но только по реальному запросу redraw, а не постоянно каждый тик.
+- анимации перехода между экранами отключены;
+- повёрнутый экран при любом изменении перерисовывается целиком.
 
 Проверить текущий режим можно через `ui.tiledMode()`.
 
-### Runtime-поворот экрана
+#### Runtime-поворот экрана
 
 ```cpp
 ui.setRotation(0);        // повернуть экран сразу или с анимацией по умолчанию
@@ -298,12 +184,14 @@ ui.screenRotation();              // текущая ориентация 0..3
 ui.rotationTransitionActive();    // идёт ли сейчас анимация переворота
 ```
 
-- `setRotation(...)` меняет ориентацию уже после `begin()`, без повторного `configDisplay()`
-- библиотека держит физическую конфигурацию дисплея как есть и поворачивает GUI логически, пересобирая внутренний sprite под новый размер
-- `screenRotation()` возвращает текущий runtime rotation `0..3`
-- `rotationTransitionActive()` позволяет не запускать свой второй переход поверх уже идущего переворота
+- `setRotation(...)` меняет ориентацию уже после `begin()`
+- сам дисплей не перенастраивается: библиотека поворачивает интерфейс и пересоздаёт буфер экрана под новый размер
+- `screenRotation()` возвращает текущий поворот `0..3`
+- `rotationTransitionActive()` подсказывает, что анимация поворота ещё идёт
 
-## 3.3. Подсветка и яркость
+### Подсветка и яркость
+
+Если в `PipKit → Display` задан пин подсветки, `begin()` сам настраивает ШИМ и включает подсветку на максимальную яркость. Вручную подсветка подключается так:
 
 ```cpp
 ui.setBacklight()
@@ -320,7 +208,7 @@ ui.setBacklight()
 - после `setBacklight(...)` boot-анимация `LightFade` уже сама управляет яркостью
 - если backlight не настроен, `LightFade` управлять нечем
 
-### Максимальная яркость
+#### Максимальная яркость
 
 ```cpp
 ui.setMaxBrightness(70);   // ограничить максимум 70%
@@ -330,26 +218,24 @@ ui.setMaxBrightness(70);   // ограничить максимум 70%
 - это верхний лимит яркости, библиотека использует этот лимит, когда сама меняет яркость
 - на текущей ESP32-платформе значение сохраняется и потом подгружается автоматически
 
-### Текущая яркость
+#### Текущая яркость
 
 ```cpp
 ui.setBrightness(35);
 ```
 
 - диапазон `0..100`
-- сразу отправляет новое значение в текущий backlight runtime, то есть эффект виден без перезапуска GUI
-- если backlight настроен через `setBacklight(...)` или `setBacklightHandler(...)`, библиотека сразу применяет новый уровень к активной подсветке
-- значение всегда clamp-ится сверху через `maxBrightness()`, поэтому `setBrightness(90)` при `setMaxBrightness(70)` даст фактические `70`
+- новый уровень применяется к подсветке сразу
+- значение ограничено сверху `maxBrightness()`, поэтому `setBrightness(90)` при `setMaxBrightness(70)` даст фактические `70`
 
 ```cpp
 ui.brightness();
 ```
 
-- возвращает именно текущее runtime-значение, а не сохранённый лимит
-- это временное пользовательское состояние на текущую сессию: после reboot оно не восстанавливается из prefs автоматически
-- если нужен сохраняемый предел яркости, для этого используется `setMaxBrightness(...)`
+- возвращает текущую яркость; после перезагрузки она не сохраняется
+- сохраняется только предел яркости из `setMaxBrightness(...)`
 
-### Низкоуровневые helpers
+#### Своё управление подсветкой
 
 ```cpp
 void myBacklight(uint16_t level) {
@@ -359,15 +245,13 @@ void myBacklight(uint16_t level) {
 ui.setBacklightHandler(myBacklight);
 ```
 
-- `setBacklightHandler(...)` позволяет подставить свой handler для управления подсветкой
-- callback имеет сигнатуру `void (*)(uint16_t level)`
-- `level` это целевой уровень яркости, который библиотека хочет применить
-- это low-level хук для своего драйвера подсветки, если стандартного `setBacklight()` недостаточно
-- обычно этот API не нужен, если хватает `setBacklight()`
+- `setBacklightHandler(...)` подставляет свою функцию вместо встроенного ШИМ, например для внешнего драйвера подсветки
+- `level` - уровень яркости `0..100`, который нужно применить
+- если хватает `setBacklight()` или пина из `menuconfig`, этот API не нужен
 
 ---
 
-# 4. Логотип
+## 5. Логотип
 
 ```cpp
 ui.showLogo()
@@ -391,9 +275,9 @@ ui.showLogo()
 
 ---
 
-# 5. Базовые helpers
+## 6. Базовые helpers
 
-## 5.1. Размеры
+### Размеры
 
 ```cpp
 ui.screenWidth();   // ширина вашего экрана
@@ -403,7 +287,7 @@ ui.screenHeight();  // высота вашего экрана
 - `screenWidth()` и `screenHeight()` возвращают уже активный логический размер экрана
 - удобно для центровки, адаптивных отступов и расчёта layout без хардкода
 
-## 5.2. Цвет
+### Цвет
 
 ```cpp
 ui.rgb(255, 255, 255);
@@ -426,7 +310,7 @@ Error;   // #FF0048
 
 - их можно передавать в `color(...)`, `fillColor(...)`, `bgColor(...)` и другие места, где ожидается `RGB565`
 
-## 5.3. Очистка экрана
+### Очистка экрана
 
 ```cpp
 ui.clear(ui.rgb(0, 0, 0));
@@ -434,7 +318,7 @@ ui.clear(ui.rgb(0, 0, 0));
 
 - очищает весь текущий draw target указанным цветом
 
-## 5.4. Клип
+### Клип
 
 ```cpp
 ui.setClip()
@@ -450,7 +334,7 @@ ui.clearClip();
 - удобно для локальных redraw, списков, анимаций и виджетов в карточках
 - `clearClip()` возвращает обычную отрисовку без ограничений
 
-## 5.5. Наследование стиля fluent
+### Наследование стиля fluent
 
 У fluent-объектов есть `derive()`. Это позволяет собрать базовый стиль один раз, а потом сделать на его основе несколько вариантов без копирования всей цепочки.
 
@@ -476,22 +360,22 @@ compact
 
 После `derive()` исходный fluent становится шаблоном и сам больше не коммитится. Рисуется уже производная цепочка или финальная донастройка исходного объекта.
 
-## 5.6. Adaptive preview
+### Adaptive preview
 
 ```cpp
 ui.setAdaptivePreview(240, 135, 7200);
 ui.clearAdaptivePreview();
 ```
 
-- это debug-helper для проверки адаптивности интерфейса
-- `setAdaptivePreview(minWidth, minHeight, cycleMs)` плавно гоняет логический размер GUI между текущим физическим экраном и указанным минимумом
-- при этом `screenWidth()` и `screenHeight()` реально меняются, поэтому layout пересчитывается по-настоящему
-- это не замена `configDisplay().size(...)` и не перенастройка самой панели: физический дисплей остаётся тем же, меняется только логический viewport GUI
+- это режим отладки: проверяет, как интерфейс выглядит на экранах меньшего размера
+- `setAdaptivePreview(minWidth, minHeight, cycleMs)` плавно меняет размер области интерфейса от полного экрана до указанного минимума и обратно
+- `screenWidth()` и `screenHeight()` при этом меняются, так что раскладка пересчитывается по-настоящему
+- сам дисплей не меняется: уменьшается только область, в которой рисуется интерфейс
 - `clearAdaptivePreview()` выключает этот режим и возвращает обычный размер экрана
 
-# 6. Layout helpers
+## 7. Layout
 
-Это layout-слой самого PipGUI: им удобно создавать контейнеры, делать gap и раскладывать компоненты без ручного сдвига каждого элемента.
+Это layout-слой самого PipKit: им удобно создавать контейнеры, делать gap и раскладывать компоненты без ручного сдвига каждого элемента.
 
 Базовые типы:
 
@@ -504,7 +388,7 @@ UiGap    gap{12, 8};
 UiBox    box{ui.screenRect()};
 ```
 
-## 6.1. Slicing API
+### Slicing API
 
 ```cpp
 UiRect root{0, 0, 240, 320};
@@ -515,7 +399,7 @@ UiRect footer = takeBottom(work, 28, 8);
 UiRect content = work;
 ```
 
-`UiRect`, `UiFlowRow`, `UiFlowColumn` и `UiBox` это часть layout API PipGUI, а не просто внутренние структуры.
+`UiRect`, `UiFlowRow`, `UiFlowColumn` и `UiBox` это часть layout API PipKit, а не просто внутренние структуры.
 
 Если нужен именно контейнерный fluent-стиль, контейнер создаётся через `ui.box()` или `ui.box(rect)`:
 
@@ -557,7 +441,7 @@ UiRect body = page;
 - `placeInside(...)`
 - `centerIn(...)`
 
-## 6.2. Flow API
+### Flow API
 
 ```cpp
 UiSize sizes[3] = {{40, 20}, {60, 20}, {40, 20}};
@@ -596,7 +480,7 @@ ui.drawText().in(b).pos(center, center).text("Hello").align(Center);
 ui.drawTriangle().in(c).pos(center, center).size(20, 14).direction(Up);
 ```
 
-## 6.3. Cursor-based API
+### Cursor-based API
 
 ```cpp
 UiFlowRow<3> row(area, 10, layout::SpaceEvenly, Center);
@@ -621,9 +505,9 @@ row.finish();
 - `Left`, `Center`, `Right`
 - `Top`, `Bottom`
 
-# 7. Текст, шрифты и иконки
+## 8. Текст, шрифты и иконки
 
-## 7.1. Встроенные шрифты
+### Встроенные шрифты
 
 Текущий шрифт настраивается отдельными методами:
 
@@ -660,7 +544,7 @@ ui.fontSize();    // текущий размер шрифта
 ui.fontWeight();  // текущая толщина шрифта
 ```
 
-## 7.2. Текстовые стили
+### Текстовые стили
 
 ```cpp
 ui.setTextStyle(H1);
@@ -675,7 +559,7 @@ ui.setTextStyle(H1);
 - `Body` - основной текст интерфейса
 - `Caption` - мелкие подписи и пояснения
 
-## 7.3. Обычный текст
+### Обычный текст
 
 ```cpp
 ui.drawText()
@@ -706,7 +590,7 @@ ui.updateText()
 - `in(rect)` делает `rect` локальным контейнером для текста
 - `pos(center, center)` центрирует строку как объект по обеим осям
 
-## 7.4. Текстовый блок с переносом слов
+### Текстовый блок с переносом слов
 
 ```cpp
 ui.drawTextBox()
@@ -727,7 +611,7 @@ ui.drawTextBox()
 - если нужен свой интервал, его можно переопределить через `.lineGap(...)`
 - `.align(Left / Center / Right)` задаёт выравнивание строк внутри области
 
-## 7.5. Бегущая строка и многоточие
+### Бегущая строка и многоточие
 
 ```cpp
 ui.drawTextMarquee()
@@ -757,9 +641,9 @@ ui.drawTextEllipsized()
 
 `drawTextEllipsized()` обрезает строку по `width(...)` и добавляет многоточие
 
-## 7.6. Иконки
+### Иконки
 
-### Обычные иконки берутся из набора `IconId`
+#### Обычные иконки берутся из набора `IconId`
 
 ```cpp
 ui.drawIcon()
@@ -815,12 +699,12 @@ ui.updateAnimIcon()
 
 `updateAnimIcon()` сначала очищает область через `bgColor`, потом рисует новый кадр
 
-### Создание иконок из `sources`
+#### Создание иконок из `sources`
 
 Чтобы добавить свою иконку:
 
 1. положить source-файл в `Tools/Icons/Sources/`
-2. пересобрать проект — генератор сам обновит готовые файлы в `lib/PipKit/PipGUI/Graphics/Text/Icons/`
+2. запустить `python Tools/Prebuild.py --icons` — генератор обновит готовые файлы в `PipKit/Graphics/Text/Icons/`
 3. использовать иконку по имени файла
 
 Пример:
@@ -843,12 +727,12 @@ ui.updateAnimIcon()
 
 Если в имени файла есть `-`, пробелы или другие неподходящие символы, генератор сам приводит имя к валидному C++-идентификатору через `_`.
 
-- `.svg` идёт в обычный static PSDF pipeline.
-- `.json` идёт в animated PSDF pipeline.
+- `.svg` становится обычной иконкой.
+- `.json` становится анимированной иконкой.
 
 ---
 
-# 8. Фигуры
+## 9. Фигуры
 
 Что важно:
 
@@ -856,7 +740,7 @@ ui.updateAnimIcon()
 - `border(widthPx, color565)` — задаёт контур; если не вызывать, контура не будет
 - `fill(...)` и `border(...)` можно использовать вместе или по отдельности
 
-## 8.1 Линия 
+### Линия
 
 ```cpp
 ui.drawLine()
@@ -866,7 +750,7 @@ ui.drawLine()
     .color(ui.rgb(255, 255, 255))      // цвет линии
 ```
 
-## 8.2 Прямоугольник
+### Прямоугольник
 
 ```cpp
 ui.drawRect()
@@ -878,7 +762,7 @@ ui.drawRect()
     .border(1, ui.rgb(255, 255, 255))     // толщина и цвет контура
 ```
 
-## 8.3 Круг
+### Круг
 
 ```cpp
 ui.drawCircle()
@@ -888,7 +772,7 @@ ui.drawCircle()
     .border(1, ui.rgb(255, 255, 255))     // толщина и цвет контура
 ```
 
-## 8.4 Эллипс
+### Эллипс
 
 ```cpp
 ui.drawEllipse()
@@ -899,7 +783,7 @@ ui.drawEllipse()
     .border(1, ui.rgb(255, 255, 255))     // толщина и цвет контура
 ```
 
-## 8.5 Треугольник
+### Треугольник
 
 ```cpp
 ui.drawTriangle()
@@ -936,7 +820,7 @@ ui.drawTriangle()
     .vertices(-30, 12, 30, 12, 0, -26);   // основание внизу, вершина сверху
 ```
 
-## 8.6 Дуга
+### Дуга
 
 ```cpp
 ui.drawArc()
@@ -949,7 +833,7 @@ ui.drawArc()
 ```
 У дуги концы всегда скруглённые, а диапазон `0..360` рисует полный круг.
 
-## 8.7 Сквиркль
+### Сквиркль
 
 ```cpp
 ui.drawSquircleRect()
@@ -961,11 +845,11 @@ ui.drawSquircleRect()
     .border(1, ui.rgb(255, 255, 255))     // толщина и цвет контура
 ```
 
-# 9. Градиенты
+## 10. Градиенты
 
 У всех градиентов `pos(...)` и `size(...)` задают прямоугольную область рисования.
 
-## 9.1. Вертикальный
+### Вертикальный
 
 ```cpp
 ui.gradientVertical()
@@ -977,7 +861,7 @@ ui.gradientVertical()
 
 - цвет плавно меняется сверху вниз
 
-## 9.2. Горизонтальный
+### Горизонтальный
 
 ```cpp
 ui.gradientHorizontal()
@@ -989,7 +873,7 @@ ui.gradientHorizontal()
 
 - цвет плавно меняется слева направо
 
-## 9.3. Диагональный
+### Диагональный
 
 ```cpp
 ui.gradientDiagonal()
@@ -1001,7 +885,7 @@ ui.gradientDiagonal()
 
 - плавный переход по диагонали от верхнего левого к нижнему правому углу
 
-## 9.4. 4 угла
+### 4 угла
 
 ```cpp
 ui.gradientCorners()
@@ -1015,7 +899,7 @@ ui.gradientCorners()
 
 - каждая вершина прямоугольника получает свой цвет, внутри идёт двунаправленная интерполяция между четырьмя углами
 
-## 9.5. Радиальный
+### Радиальный
 
 ```cpp
 ui.gradientRadial()
@@ -1031,9 +915,9 @@ ui.gradientRadial()
 - `radius(...)` задаёт радиус перехода
 - `innerColor(...)` и `outerColor(...)` задают цвета в центре и на периферии
 
-# 10. Эффекты
+## 11. Эффекты
 
-## 10.1. Blur
+### Blur
 
 ```cpp
 ui.drawBlur()
@@ -1070,7 +954,7 @@ ui.updateBlur()
 
 То есть blur остаётся тем же, а меняется только то, как поверх него распределяется tinted-слой.
 
-## 10.2. Glow
+### Glow
 
 Круг:
 
@@ -1096,9 +980,9 @@ ui.drawGlowCircle()
 
 ---
 
-# 11. Экраны и цикл
+## 12. Экраны и цикл
 
-## 11.1. Регистрация экранов
+### Регистрация экранов
 
 Экраны регистрируются через макрос `SCREEN(name, order)`:
 
@@ -1133,54 +1017,41 @@ SCREEN(ScreenSettings, 1)
 ui.setScreen(ScreenHome);
 ```
 
-## 11.2. Основной цикл
+### Основной цикл
 
-Базовый вариант:
+`ui.loop()` рисует кадр и обслуживает анимации, оверлеи, Wi-Fi и OTA. Он не блокирует, поэтому цикл приложения должен время от времени отдавать управление планировщику:
 
 ```cpp
-void loop()
+extern "C" void app_main()
 {
-    ui.loop();
+    ui.begin();
+    ui.setScreen(ScreenHome);
+
+    while (true)
+    {
+        ui.loop();
+        vTaskDelay(1);
+    }
 }
 ```
 
-Вспомогательный вариант, если есть две кнопки `Button`:
+С двумя кнопками `Button` (Next/Prev) ввод обрабатывается тем же вызовом:
 
 ```cpp
-Button Next(1, Pullup);
-Button Prev(2, Pullup);
+Button next(40);
+Button prev(18);
 
-void setup()
-{
-    Next.begin();
-    Prev.begin();
-}
+next.begin();
+prev.begin();
 
-void loop()
+while (true)
 {
-    ui.loopWithInput(Next, Prev);
+    ui.loopWithInput(next, prev);
+    vTaskDelay(1);
 }
 ```
 
-Вариант с тремя кнопками (Next/Prev/Select):
-
-```cpp
-Button Next(1, Pullup);
-Button Prev(2, Pullup);
-Button Select(3, Pullup);
-
-void setup()
-{
-    Next.begin();
-    Prev.begin();
-    Select.begin();
-}
-
-void loop()
-{
-    ui.loopWithInput(Next, Prev, Select);
-}
-```
+Третья кнопка (Select) передаётся так же: `ui.loopWithInput(next, prev, select)`.
 
 `loopWithInput(...)` обновляет объекты `Button`, собирает `InputState`, диспатчит события в built-in overlay/navigation handlers и затем вызывает `ui.loop()`.
 `loopWithPolledInput()` делает то же самое, но использует последний `pollInput(...)`.
@@ -1207,7 +1078,7 @@ bool myHandler(GUI &ui, const NavEvent &event, void *userData)
 - вернуть `false` значит "этот handler событие не использовал"
 - `userData` передаётся через `ui.nav().handler(myHandler, userData)`
 
-Если `loopWithInput(...)` не используется, вызывайте `btn.update()` сами в начале каждого `loop()`.
+Если `loopWithInput(...)` не используется, вызывайте `btn.update()` сами в начале каждой итерации цикла.
 После этого `wasPressed()` и `isDown()` читают уже обновлённое состояние кнопки.
 
 Если нужен готовый snapshot ввода для собственного state-machine:
@@ -1240,7 +1111,7 @@ InputState input = ui.pollInput(Next, Prev, Select);
 - `Down` - состояние удержания
 - `Pressed` - одноразовое событие нажатия
 
-### 10.2.1. NavEvent и готовые handlers
+#### NavEvent и готовые handlers
 
 `NavEvent` содержит уже нормализованное событие навигации:
 
@@ -1285,7 +1156,7 @@ event.hasSelect;
 - **Error overlay:** использует свой built-in handler
 - **Slider / graph-specific helpers:** читают последний `InputState`, если сам виджет это делает
 
-## 11.3. Управление экранами
+### Управление экранами
 
 Эти методы управляют активным экраном и переходами между экранами.
 
@@ -1303,7 +1174,7 @@ ui.screenTransitionActive();   // показывает, что переход м
 - библиотека сама ведёт history переходов между экранами (для `backScreen()`)
 - если экран меняется через `setScreen(...)`, текущий экран добавляется в history автоматически
 
-## 11.4. Принудительная перерисовка
+### Принудительная перерисовка
 
 ```cpp
 ui.requestRedraw();
@@ -1311,7 +1182,7 @@ ui.requestRedraw();
 
 Нужно, когда данные экрана изменились вне обычного render-flow, и вы хотите гарантированно перерисовать следующий кадр.
 
-## 11.5. Анимация переходов
+### Анимация переходов
 
 ```cpp
 ui.setScreenAnim(SlideX, 250);
@@ -1327,20 +1198,18 @@ ui.setScreenAnim(SlideX, 250);
 
 ---
 
-# 12. Статус-бар
+## 13. Статус-бар
 
-## 12.1. Build-time флаги
+### Конфигурация
 
-- `PIPGUI_STATUS_BAR`
-  - `1` включает код статус-бара
-  - `0` вырезает runtime-реализацию, публичные методы остаются no-op
-- `PIPGUI_DEBUG_METRICS`
-  - `1` включает debug-режим: библиотека рисует диагностический текст в статус-баре (FPS/время кадра/память и т.п.)
-  - `0` выключено (по умолчанию)
+| Опция | Описание |
+|---|---|
+| `PIPKIT_STATUS_BAR` | Код статус-бара; выключенный - публичные методы ничего не делают |
+| `PIPKIT_DEBUG_METRICS` | FPS, время кадра и память в статус-баре |
 
-Обычно эти флаги задаются в `include/config.hpp`.
+См. [Конфигурация](#2-конфигурация-kconfig).
 
-## 12.2. Включение
+### Включение
 
 ```cpp
 ui.configStatusBar()
@@ -1359,16 +1228,16 @@ ui.configStatusBar()
 - `Solid` — обычная непрозрачная полоса; layout резервирует под неё высоту
 - `Blur` — блюр-полоса поверх контента; layout не должен откусывать под неё safe area
 
-## 12.3. Текст
+### Текст
 
 ```cpp
 ui.setStatusBarText()
-    .left("PipGUI")
+    .left("PipKit")
     .center("12:34")
     .right("Wi-Fi");
 ```
 
-## 12.4. Батарея
+### Батарея
 
 ```cpp
 ui.setStatusBarBattery(87, Numeric);
@@ -1384,7 +1253,7 @@ ui.setStatusBarBattery(-1, Hidden);
 - `WarningBar`
 - `ErrorBar`
 
-## 12.5. Кастомная дорисовка
+### Кастомная дорисовка
 
 ```cpp
 void statusBarCustom(GUI &ui, int16_t x, int16_t y, int16_t w, int16_t h)
@@ -1412,7 +1281,7 @@ ui.renderStatusBar();
 - `statusBarHeight()` возвращает ненулевую высоту только для `Solid`
 - при `Blur` helper возвращает `0`, потому что layout не должен резервировать fixed-height safe area под blur-панель
 
-## 12.6. Иконки слотов
+### Иконки слотов
 
 Можно повесить отдельную иконку в левый, центральный или правый слот статус-бара:
 
@@ -1458,9 +1327,9 @@ ui.clearStatusBarIcon(Right);
 
 ---
 
-# 13. Виджеты
+## 14. Виджеты
 
-## 13.1. Scroll dots
+### Scroll dots
 
 ```cpp
 ui.drawScrollDots()
@@ -1486,7 +1355,7 @@ ui.drawScrollDots()
 
 - при `count > 7` включается оконный режим: показывается компактное окно точек с taper по краям
 
-## 13.2. Buttons
+### Buttons
 
 Обычная отрисовка:
 
@@ -1533,7 +1402,7 @@ ui.updateButton()
 Если заданы и текст, и иконка - иконка рисуется слева от текста как единый центрированный блок. Если текст пустой, иконка рисуется по центру кнопки.
 Если задан `value(...)`, кнопка рисует встроенный progress-fill под текстом и иконкой. `loading` и `progress` одновременно не используются: progress-режим приоритетнее.
 
-## 13.3. Toggle switch
+### Toggle switch
 
 Снаружи нужен только обычный `bool`:
 
@@ -1572,7 +1441,7 @@ ui.drawToggleSwitch()
     .activeColor(ui.rgb(21, 180, 110));
 ```
 
-## 13.4. Slider
+### Slider
 
 Слайдер подходит для настроек вроде громкости, яркости и подобных значений.
 
@@ -1595,7 +1464,7 @@ ui.updateSlider()
 - удержание кнопки сначала двигает значение обычным шагом, потом ускоряет и частоту, и величину шага;
 - по умолчанию бегунок белый, трек темнее активной части.
 
-## 13.5. Прогресс
+### Прогресс
 
 ```cpp
 ui.drawProgress()
@@ -1648,7 +1517,7 @@ ui.drawProgress()
 - `None` - progress статичный, без анимации
 - `Shimmer` - по заполненной части идет мягкий движущийся блик
 
-## 13.6. Круговой прогресс
+### Круговой прогресс
 
 ```cpp
 ui.drawCircleProgress()
@@ -1674,7 +1543,7 @@ ui.updateCircleProgress()
     .anim(None);                         // тип анимации progress
 ```
 
-## 13.7. Drum roll
+### Drum roll
 
 Горизонтальный:
 
@@ -1703,9 +1572,9 @@ ui.drawDrumRoll()
 
 ---
 
-# 14. Списки и плитки
+## 15. Списки и плитки
 
-## 14.1. Списочное меню
+### Списочное меню
 
 Прямо в `SCREEN(...)`:
 
@@ -1741,7 +1610,7 @@ SCREEN(ScreenMainMenu, 1)
 - **3-button режим:** короткое нажатие `SELECT` открывает `targetScreen` выбранного пункта;
 - удержание `PREV` возвращает на предыдущий экран из navigation-history.
 
-## 14.2. Плиточное меню
+### Плиточное меню
 
 Прямо в `SCREEN(...)`:
 
@@ -1777,7 +1646,7 @@ SCREEN(ScreenTiles, 2)
 - `TextOnly`
 - `TextSubtitle`
 
-## 14.3. Кастомная раскладка плиток
+### Кастомная раскладка плиток
 
 Если обычной сетки мало, можно задать свою понятную раскладку:
 
@@ -1805,9 +1674,9 @@ ui.updateTile()
 
 ---
 
-# 15. Графики
+## 16. Графики
 
-## 15.1. Фон и сетка:
+### Фон и сетка
 
 ```cpp
 ui.drawGraphGrid()
@@ -1839,7 +1708,7 @@ ui.updateGraphGrid()
     .speed(1.0f);
 ```
 
-## 15.2. Линия графика:
+### Линия графика
 
 ```cpp
 ui.drawGraphLine()
@@ -1854,7 +1723,7 @@ ui.drawGraphLine()
 - `drawGraphLine()` добавляет новую точку в уже настроенный график
 - `updateGraphLine()` подходит для in-place обновления, когда графику нужно самому зачистить и перерисовать нужную область
 
-## 15.3. Пакетная отрисовка готового массива:
+### Пакетная отрисовка готового массива
 
 ```cpp
 int16_t samples[] = {10, 15, 12, 18, 20, 17};
@@ -1894,7 +1763,7 @@ ui.drawGraphGrid()
 - `Oscilloscope` использует фиксированное окно видимых samples
 - если `visible(0)`, окно для `Oscilloscope` вычисляется из `rateHz * timebaseMs`
 
-## 15.4. Пауза графиков (freeze)
+### Пауза графиков (freeze)
 
 В **3-button режиме**, библиотека поддерживает заморозку графика:
 
@@ -1911,9 +1780,9 @@ bool toggled = ui.GraphPauseToggled();          // одноразовое соб
 - механизм включён только когда реально есть 3-я кнопка (3-button режим);
 ---
 
-# 16. Уведомления, toast, ошибки
+## 17. Уведомления, toast и ошибки
 
-## 16.1. Toast
+### Toast
 
 ```cpp
 ui.showToast()
@@ -1938,7 +1807,7 @@ bool active = ui.toastActive();    // `true`, пока toast еще анимир
 - если не заданы и текст, и иконка, toast не показывается
 - toast сам показывается, держится на экране и затем скрывается с анимацией
 
-## 16.2. Notification
+### Notification
 
 ```cpp
 ui.showNotification()
@@ -1961,7 +1830,7 @@ ui.showNotification()
 bool active = ui.notificationActive();
 ```
 
-## 16.3. Popup menu
+### Popup menu
 
 Самый обычный сценарий:
 
@@ -2002,7 +1871,7 @@ if (ui.popupMenuHasResult())                      // говорит, что по
 - **2-button режим:** удержание `NEXT` подтверждает текущий пункт; удержание `PREV` закрывает меню без выбора
 - **3-button режим:** короткое нажатие `SELECT` подтверждает текущий пункт; удержание `PREV` закрывает меню без выбора
  
-## 16.4. Ошибки
+### Ошибки
 
 ```cpp
 ui.showError()
@@ -2036,20 +1905,18 @@ ui.setErrorButtonsDown(btnNext.isDown(), btnPrev.isDown(), btnCombo.isDown());  
 
 ---
 
-# 17. Скриншоты
+## 18. Скриншоты
 
-## 17.1. Build-time флаги
+### Конфигурация
 
-- `PIPGUI_SCREENSHOTS`
-  - `1` по умолчанию
-  - `0` полностью выключает систему скриншотов
-- `PIPGUI_SCREENSHOT_MODE`
-  - `1` — serial capture
-  - `2` — запись в LittleFS
+| Опция | Описание |
+|---|---|
+| `PIPKIT_SCREENSHOTS` | Система скриншотов целиком |
+| `PIPKIT_SCREENSHOT_TARGET` | `Serial port` - поток по консольному порту, `Flash gallery` - запись в хранилище |
 
-Для режима `2` нужен LittleFS. Библиотека сама создаёт `/PipKit/`, `/PipKit/screenshots/` и `/PipKit/thumbnails/`.
+Скриншот снимается с полного спрайта экрана, поэтому в tiled-mode он недоступен. Для галереи во flash в ядре должно быть включено хранилище; библиотека сама создаёт `/PipKit/`, `/PipKit/screenshots/` и `/PipKit/thumbnails/`.
 
-## 17.2. Serial capture
+### Поток по консольному порту
 
 Скрипт на ПК:
 
@@ -2062,29 +1929,29 @@ python Tools/Screenshots/Bin/Capture.py
 Быстрый прямой запуск тоже можно:
 
 ```bash
-python Tools/Screenshots/Bin/Capture.py --port COM9 --baud 1000000
+python Tools/Screenshots/Bin/Capture.py --port COM9 --baud 921600
 ```
 
-## 17.3. Flash (LittleFS)
+### Галерея во flash
 
-В режиме `2` сохраняются:
+В режиме `Flash gallery` сохраняются:
 
 - full screenshot: `/PipKit/screenshots/pscr_00000001.pscr`
 - thumbnail: `/PipKit/thumbnails/<WxH>/pscr_00000001.pscr`
 
 Галерея показывает новые сверху.
 
-## 17.4. Запуск скриншота
+### Запуск скриншота
 
 ```cpp
 bool started = ui.startScreenshot();
 ```
 
-- `startScreenshot()` запускает захват асинхронно
-- если snapshot-buffer не удалось выделить, функция вернёт `false`
-- built-in shortcut фиксированный: удержание `Next + Prev` `300 ms`
+- `startScreenshot()` запускает захват в фоне, интерфейс продолжает работать
+- если не хватило памяти на копию кадра, функция вернёт `false`
+- то же самое делает удержание `Next + Prev` в течение 300 мс
 
-## 17.5. Галерея миниатюр
+### Галерея миниатюр
 
 Отрисовка галереи:
 
@@ -2098,10 +1965,9 @@ ui.drawScreenshot()
 
 Что делает `drawScreenshot()`:
 
-- рисует текущую screenshot gallery в заданной области
-- сам берёт entries из внутреннего screenshot store
-- сам вычисляет размер миниатюр и вместимость галереи из `size(...)`, `grid(...)` и `padding(...)`
-- в serial mode просто покажет пустое состояние, если gallery backend не используется
+- рисует галерею сохранённых скриншотов в заданной области
+- размер миниатюр и их количество считает сама из `size(...)`, `grid(...)` и `padding(...)`
+- если скриншоты идут в консольный порт, галерея будет пустой
 
 Дополнительно:
 
@@ -2111,43 +1977,33 @@ uint8_t count = ui.screenshotCount();
 
 ---
 
-# 18. Wi‑Fi
+## 19. Wi-Fi
 
-## 18.1. Build-time флаги
+### Конфигурация
 
-- `PIPGUI_WIFI`
-  - `1` — `GUI::loop()` обслуживает standalone Wi‑Fi wrapper
-  - `0` — standalone Wi‑Fi path не обслуживается автоматически
-- `PIPGUI_WIFI_SSID`
-- `PIPGUI_WIFI_PASSWORD`
-- `PIPCORE_ENABLE_WIFI`
-  - должен быть `1`, если используется внешний или внутренний Wi‑Fi API `PipCore`
+| Опция | Описание |
+|---|---|
+| `PIPKIT_WIFI` | `ui.loop()` сам обслуживает подключение к Wi-Fi |
+| `PIPKIT_WIFI_SSID` / `PIPKIT_WIFI_PASSWORD` | Сеть и пароль |
 
-Важно:
+> **`PIPKIT_WIFI` - не сам Wi-Fi.** Подключение выполняет ядро, поэтому в нём должен быть включён WiFi. OTA работает и при выключенном `PIPKIT_WIFI`: у неё свой путь обслуживания.
 
-- `PIPGUI_WIFI` и `PIPCORE_ENABLE_WIFI` это не одно и то же
-- `PIPGUI_WIFI` включает GUI-level сценарии и auto-service в `GUI::loop()`
-- `PIPCORE_ENABLE_WIFI` включает сам backend в `PipCore`
-- если GUI или прошивка вызывают `pipcore::net::*`, а `PIPCORE_ENABLE_WIFI=0`, будет compile-time ошибка
-- OTA продолжает работать и при `PIPGUI_WIFI = 0`
-- у OTA свой runtime-path, он не зависит от standalone Wi‑Fi servicing в `GUI::loop()`
-
-## 18.2. API
+### API
 
 ```cpp
-ui.requestWiFi(true);   // включить или выключить standalone Wi‑Fi request
-ui.wifiState();         // текущее состояние backend-а
+ui.requestWiFi(true);   // включить или выключить подключение к Wi-Fi
+ui.wifiState();         // текущее состояние подключения
 ui.wifiConnected();     // true только в Connected
 ui.wifiLocalIpV4();     // IPv4 как packed uint32_t
 ```
 
 ---
 
-# 19. OTA
+## 20. OTA
 
 > Для OTA нужна A/B partition table с двумя OTA app-слотами.
 
-## 19.1. Тулинг (`Tools/Ota/`)
+### Тулинг (`Tools/Ota/`)
 
 Сгенерировать ключ:
 
@@ -2177,55 +2033,39 @@ python Tools/Ota/Verify.py
 
 При запуске без параметров tool покажет меню: manifest, firmware source и signature check.
 
-## 19.2. Конфигурация
+### Конфигурация
 
-Обычно всё задаётся в `include/config.hpp`: 
+| Опция | Описание |
+|---|---|
+| `PIPKIT_OTA` | OTA-подсистема; в ядре должны быть включены WiFi и OTA |
+| `PIPKIT_OTA_PROJECT_URL` | Базовый URL проекта, откуда берутся манифесты и прошивки |
+| `PIPKIT_OTA_ED25519_PUBKEY_HEX` | Публичный ключ, которым проверяется подпись манифеста и прошивки |
+| `PIPKIT_FIRMWARE_TITLE` | Название прошивки в интерфейсе |
+| `PIPKIT_FIRMWARE_VERSION` | Текущая версия прошивки в формате `major.minor.patch` |
 
-```cpp
-#define PIPCORE_ENABLE_WIFI 1
-#define PIPCORE_ENABLE_OTA 1
-#define PIPCORE_OTA_PROJECT_URL "https://example.com/fw/pipGUI"
-
-#define PIPGUI_OTA 1
-#define PIPGUI_OTA_PROJECT_URL "https://example.com/fw/pipGUI"
-#define PIPGUI_OTA_ED25519_PUBKEY_HEX "..."
-
-#define PIPGUI_FIRMWARE_TITLE "PipKit"
-#define PIPGUI_FIRMWARE_VERSION "1.6.2"
+```ini
+CONFIG_PIPKIT_OTA=y
+CONFIG_PIPKIT_OTA_PROJECT_URL="https://example.com/fw/PipKit"
+CONFIG_PIPKIT_OTA_ED25519_PUBKEY_HEX="..."
+CONFIG_PIPKIT_FIRMWARE_VERSION="2.0.0"
 ```
 
-Что это значит:
+> **Ключ обязателен.** Без своего публичного ключа (по умолчанию стоят нули) ни одно обновление не пройдёт проверку подписи. Ключ создаёт `Tools/Ota/Key.py`.
 
-- `PIPCORE_ENABLE_WIFI` включает core-level Wi‑Fi backend, без него OTA API `PipCore` недоступен
-- `PIPCORE_ENABLE_OTA` включает core-level OTA backend
-- `PIPCORE_OTA_PROJECT_URL` это URL, который использует сам `PipCore` OTA backend
-- `PIPGUI_OTA` включает сам OTA subsystem
-- `PIPGUI_OTA_PROJECT_URL` это базовый URL проекта, откуда берутся manifest и бинарники
-- `PIPGUI_OTA_ED25519_PUBKEY_HEX` это публичный ключ, которым проверяется подпись manifest и firmware
-- `PIPGUI_FIRMWARE_TITLE` это имя прошивки в UI
-- `PIPGUI_FIRMWARE_VERSION` это текущая версия прошивки в формате `"major.minor.patch"`
+### Использование
 
-Что обычно важно:
-
-- если GUI использует OTA, то мало включить только `PIPGUI_OTA`, нужно ещё включить `PIPCORE_ENABLE_WIFI=1` и `PIPCORE_ENABLE_OTA=1`
-- без `PIPGUI_OTA_ED25519_PUBKEY_HEX` нормальная защищенная OTA-схема не имеет смысла
-- URL и версия это то, что меняют чаще всего
-- если OTA не нужен, достаточно держать `PIPGUI_OTA 0`
-
-## 19.3. Использование
-
-### Минимальный сценарий
+#### Минимальный сценарий
 
 ```cpp
 ui.otaConfigure();                    // один раз на старте
 ui.otaRequestCheck();                 // запустить проверку обновления
 
-const OtaStatus& st = ui.otaStatus(); // текущее состояние OTA state-machine
+const OtaStatus& st = ui.otaStatus(); // текущее состояние обновления
 ```
 
-Этого уже хватает для обычного сценария, потому что `GUI::loop()` сам обслуживает OTA backend.
+Для обычного сценария этого достаточно: `ui.loop()` сам ведёт проверку и установку обновления.
 
-### Проверка обновления
+#### Проверка обновления
 
 ```cpp
 ui.otaRequestCheck();
@@ -2239,14 +2079,14 @@ ui.otaRequestCheck(AllowDowngrade);
 - backend идет по каналам в порядке `stable -> beta`
 - если в `stable` ничего подходящего нет, потом проверяется `beta`
 
-### Установка и отмена
+#### Установка и отмена
 
 ```cpp
 ui.otaRequestInstall();   // начать установку уже найденного релиза
 ui.otaCancel();           // отменить текущую OTA-операцию
 ```
 
-### История stable-версий
+#### История stable-версий
 
 ```cpp
 ui.otaRequestStableList();                    // запросить список stable-версий
@@ -2259,7 +2099,7 @@ ui.otaRequestInstallStableVersion("1.6.2");
 
 Это нужно только если хочешь показывать пользователю список старых stable-сборок и давать выбрать rollback вручную.
 
-### Дополнительно
+#### Дополнительно
 
 ```cpp
 ui.otaService();
@@ -2270,7 +2110,7 @@ ui.otaMarkAppValid();
 - `otaMarkAppValid()` нужен после reboot, если новая прошивка стартовала в режиме ожидания подтверждения
 - в обычном UI-коде чаще всего достаточно `otaConfigure()`, `otaRequestCheck()`, `otaRequestInstall()` и `otaStatus()`
 
-### Ошибки `OtaError`
+#### Ошибки `OtaError`
 
 - `None`
 - `WifiNotEnabled`
@@ -2300,3 +2140,20 @@ ui.otaMarkAppValid();
 - `ManifestParseFailed` — manifest битый или неожиданный по формату
 - `SignatureInvalid` — подпись не сошлась
 - `HashMismatch` — firmware скачалась, но checksum не совпала
+
+---
+
+## 21. Симулятор
+
+Тот же код PipKit, собранный вместе с ядром под Windows (нативный Win32): логика приложения отлаживается на ПК и затем прошивается без изменений. Симулятор сам находит ядро, компонент `PipKit/` и приложение в `main/`.
+
+```powershell
+Tools/Simulator/Sim.ps1      # сборка + запуск (флаги: -Debug, -Clean, -NoRun)
+```
+
+**Возможности:**
+
+- окно устройства в масштабе 1:1, мышь эмулирует тач, `Left`/`A` - Prev, `Right`/`D` - Next, `Enter`/`Space` - Select;
+- боковая панель: пауза, шаг по истории кадров, скриншот, запись, кадров за шаг, масштаб времени 5-200 %, лимит FPS (настройки сохраняются в ini);
+- метрики под экраном: FPS, загрузка CPU рендера, куча прошивки с пиком против бюджета 240 КБ;
+- скриншоты - PNG; запись MP4 - нативно через Media Foundation.

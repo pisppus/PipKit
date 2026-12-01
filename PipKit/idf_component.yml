@@ -1,0 +1,23 @@
+version: "2.0.0"
+description: "PipKit - high-performance embedded GUI toolkit for ESP32 SPI displays, built on the PipCore kernel."
+url: "https://github.com/pisppus/PipKit"
+repository: "https://github.com/pisppus/PipKit.git"
+license: "MIT"
+targets:
+  - esp32
+  - esp32s2
+  - esp32s3
+  - esp32c3
+  - esp32c6
+tags:
+  - gui
+  - graphics
+  - display
+  - widgets
+  - st7789
+  - st7796
+  - ili9488
+dependencies:
+  idf: ">=6.0"
+  pisppus/pipcore:
+    version: "^2.1.0"

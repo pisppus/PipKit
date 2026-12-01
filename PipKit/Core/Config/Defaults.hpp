@@ -1,0 +1,84 @@
+#pragma once
+
+#include "Core/Config/Select.hpp"
+
+#ifndef PIPKIT_DISPLAY_WIDTH
+#define PIPKIT_DISPLAY_WIDTH 320
+#endif
+#ifndef PIPKIT_DISPLAY_HEIGHT
+#define PIPKIT_DISPLAY_HEIGHT 480
+#endif
+#ifndef PIPKIT_DISPLAY_SPI_HZ
+#define PIPKIT_DISPLAY_SPI_HZ 0
+#endif
+#ifndef PIPKIT_DISPLAY_PIN_MOSI
+#define PIPKIT_DISPLAY_PIN_MOSI -1
+#endif
+#ifndef PIPKIT_DISPLAY_PIN_SCLK
+#define PIPKIT_DISPLAY_PIN_SCLK -1
+#endif
+#ifndef PIPKIT_DISPLAY_PIN_CS
+#define PIPKIT_DISPLAY_PIN_CS -1
+#endif
+#ifndef PIPKIT_DISPLAY_PIN_DC
+#define PIPKIT_DISPLAY_PIN_DC -1
+#endif
+#ifndef PIPKIT_DISPLAY_PIN_RST
+#define PIPKIT_DISPLAY_PIN_RST -1
+#endif
+#ifndef PIPKIT_DISPLAY_PIN_BL
+#define PIPKIT_DISPLAY_PIN_BL -1
+#endif
+
+#ifndef PIPKIT_DEBUG_DIRTY_RECTS
+#define PIPKIT_DEBUG_DIRTY_RECTS 0
+#endif
+
+#ifndef PIPKIT_DEBUG_METRICS
+#define PIPKIT_DEBUG_METRICS 0
+#endif
+
+#ifndef PIPKIT_SCREENSHOTS
+#define PIPKIT_SCREENSHOTS 1
+#endif
+
+#ifndef PIPKIT_SCREENSHOT_MODE
+#define PIPKIT_SCREENSHOT_MODE 1
+#endif
+
+#ifndef PIPKIT_STATUS_BAR
+#define PIPKIT_STATUS_BAR 0
+#endif
+
+#ifndef PIPKIT_WIFI
+#define PIPKIT_WIFI 0
+#endif
+#ifndef PIPKIT_WIFI_SSID
+#define PIPKIT_WIFI_SSID ""
+#endif
+#ifndef PIPKIT_WIFI_PASSWORD
+#define PIPKIT_WIFI_PASSWORD ""
+#endif
+
+#ifndef PIPKIT_OTA
+#define PIPKIT_OTA 0
+#endif
+#ifndef PIPKIT_OTA_PROJECT_URL
+#define PIPKIT_OTA_PROJECT_URL "https://pisppus.is-a.dev/fw/project"
+#endif
+
+#ifndef PIPKIT_FIRMWARE_TITLE
+#define PIPKIT_FIRMWARE_TITLE "PipKit"
+#endif
+
+#ifndef PIPKIT_FIRMWARE_VERSION
+#define PIPKIT_FIRMWARE_VERSION "2.0.0"
+#endif
+
+#ifndef PIPKIT_DEBUG_OVERDRAW
+#define PIPKIT_DEBUG_OVERDRAW 0
+#endif
+
+#ifndef PIPKIT_DEBUG_LAYOUT_BOUNDS
+#define PIPKIT_DEBUG_LAYOUT_BOUNDS 0
+#endif

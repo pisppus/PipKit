@@ -32,7 +32,7 @@ from Psdf import (
 
 
 def _out_icons_dir(project_dir: str) -> str:
-    return os.path.join(project_dir, "lib", "PipKit", "PipGUI", "Graphics", "Text", "Icons")
+    return os.path.join(project_dir, "PipKit", "Graphics", "Text", "Icons")
 
 
 def _icons_sources_dir(project_dir: str) -> str:
@@ -64,7 +64,7 @@ def _write_text(path: str, content: str) -> None:
 def _project_stamp(project_dir: str, svg_files: list[str], json_files: list[str], icons_exe: str, icon_px: int, pxrange: int) -> str:
     psdf_path = os.path.join(project_dir, "Tools", "Psdf.py")
     common_path = os.path.join(_THIS_DIR, "Common.py")
-    steps = os.environ.get("PIPGUI_STROKE2PATH_STEPS", "2048")
+    steps = os.environ.get("PIPKIT_STROKE2PATH_STEPS", "2048")
     icons_sources_dir = _icons_sources_dir(project_dir)
 
     try:
@@ -110,7 +110,7 @@ def _project_outputs_exist(project_dir: str) -> bool:
 
 
 def _debug_artifacts_enabled() -> bool:
-    return os.environ.get("PIPGUI_PSDF_DEBUG", "0").strip().lower() in ("1", "true", "yes", "on")
+    return os.environ.get("PIPKIT_PSDF_DEBUG", "0").strip().lower() in ("1", "true", "yes", "on")
 
 
 def _remove_if_exists(path: str) -> None:
@@ -189,7 +189,7 @@ def _svg_split_layers(svg_path: str):
         fill_match = re.search(r"\bfill\s*=\s*(\"[^\"]*\"|'[^']*')", path_tag, flags=re.IGNORECASE)
         has_fill = bool(fill_match)
         stroke_only = bool(has_stroke and not has_fill)
-        if stroke_only and os.environ.get("PIPGUI_ICONS_WARN_STROKE", "0").strip().lower() in ("1", "true", "yes", "on"):
+        if stroke_only and os.environ.get("PIPKIT_ICONS_WARN_STROKE", "0").strip().lower() in ("1", "true", "yes", "on"):
             print(f"[icons] warn: stroke-only path in {os.path.basename(svg_path)} (layer {layer_name})")
 
         if has_fill:
@@ -226,7 +226,7 @@ def _gen_icons_metrics_hpp(icon_names, icon_aliases, icon_boxes, atlas_w, atlas_
     out.append("#pragma once\n")
     out.append("#include <cstdint>\n")
     out.append("\nextern const uint8_t icons[];\n")
-    out.append("\nnamespace pipgui\n{")
+    out.append("\nnamespace pipkit\n{")
     out.append("\nnamespace psdf_icons\n{")
     out.append(f"\ninline constexpr uint16_t AtlasWidth = {atlas_w};")
     out.append(f"\ninline constexpr uint16_t AtlasHeight = {atlas_h};")
@@ -254,15 +254,15 @@ def _gen_icons_metrics_hpp(icon_names, icon_aliases, icon_boxes, atlas_w, atlas_
     out.append("\n};\n")
 
     out.append("\n}\n}")
-    out.append("\n\nnamespace pipgui\n{\n")
-    out.append("using IconId = ::pipgui::psdf_icons::IconId;\n")
+    out.append("\n\nnamespace pipkit\n{\n")
+    out.append("using IconId = ::pipkit::psdf_icons::IconId;\n")
     for name in icon_names:
-        out.append(f"inline constexpr IconId Icon{name} = ::pipgui::psdf_icons::Icon{name};\n")
+        out.append(f"inline constexpr IconId Icon{name} = ::pipkit::psdf_icons::Icon{name};\n")
     out.append("}\n")
     out.append("\n")
 
     for name, alias in zip(icon_names, icon_aliases):
-        out.append(f"inline constexpr pipgui::IconId {alias} = ::pipgui::psdf_icons::Icon{name};\n")
+        out.append(f"inline constexpr pipkit::IconId {alias} = ::pipkit::psdf_icons::Icon{name};\n")
 
     return "".join(out)
 
@@ -284,7 +284,7 @@ def _render_static_icons(
     common_hash = _hash_file(common_path)
     generator_hash = _hash_file(os.path.abspath(__file__))
     psdf_hash = _hash_file(os.path.join(project_dir, "Tools", "Psdf.py"))
-    stroke_steps = os.environ.get("PIPGUI_STROKE2PATH_STEPS", "2048")
+    stroke_steps = os.environ.get("PIPKIT_STROKE2PATH_STEPS", "2048")
     debug_artifacts = _debug_artifacts_enabled()
 
     per_icon_bins: list[bytes] = []
@@ -359,7 +359,7 @@ def _render_static_icons(
                         if stroke_to_path_svg(
                             raw_svg_path,
                             stroked_svg_path,
-                            step_env="PIPGUI_STROKE2PATH_STEPS",
+                            step_env="PIPKIT_STROKE2PATH_STEPS",
                             default_steps=2048,
                             min_steps=64,
                             max_steps=16384,
@@ -376,7 +376,7 @@ def _render_static_icons(
                         if stroke_to_path_svg(
                             svg_path,
                             stroked_svg_path,
-                            step_env="PIPGUI_STROKE2PATH_STEPS",
+                            step_env="PIPKIT_STROKE2PATH_STEPS",
                             default_steps=2048,
                             min_steps=64,
                             max_steps=16384,

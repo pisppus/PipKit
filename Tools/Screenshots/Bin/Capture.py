@@ -175,7 +175,7 @@ def interactive_args(default_out: str) -> tuple[str, int, str]:
     port_options.extend((f"{device} ({desc})", device) for device, desc in list_serial_ports())
     selected_port = choose("Serial port", port_options, lambda item: item[0])[1]
 
-    baud = choose("Baud rate", [1000000, 921600, 460800, 230400], lambda item: str(item))
+    baud = choose("Baud rate", [921600, 1000000, 460800, 230400], lambda item: str(item))
 
     out_mode = choose(
         "Output directory",
@@ -222,9 +222,9 @@ def save_rgb_images(out_dir: str, base: str, w: int, h: int, rgb: bytes):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Capture PipGUI screenshots from serial (PSCR)")
+    ap = argparse.ArgumentParser(description="Capture PipKit screenshots from serial (PSCR)")
     ap.add_argument("--port", default="auto", help="serial port (e.g. COM9) or 'auto'")
-    ap.add_argument("--baud", type=int, default=1000000)
+    ap.add_argument("--baud", type=int, default=921600)
     ap.add_argument("--out", default=None, help="output directory")
     ap.add_argument("--interactive", action="store_true", help="Choose values from interactive menus")
     args = ap.parse_args()

@@ -2,7 +2,7 @@ icons_project_cache_v5
 ee3129d1f792a8695191f5dbf807e88f6722319731dc7f751de71ab8d9374490
 ef378bd2c051b2f017456775fcf69e63083ff171291234c0c3372f689e3267e1
 d12cbf0fa7d6b0723196b6d49f0bf4c9d9535919f5db13eb86f5bd409d09a457
-{"mtime_ns": 1782573055819234300, "path": "c:\\users\\pisppus\\documents\\platformio\\projects\\pipkit2\\tools\\icons\\bin\\msdfgen.exe", "size": 1803776}
+{"mtime_ns": 1782573055819234300, "path": "c:\\users\\pisppus\\documents\\platformio\\projects\\pipkit\\tools\\icons\\bin\\msdfgen.exe", "size": 1803776}
 {"icon_px": 48, "pxrange": 8, "stroke_steps": "2048", "svgpathtools": "{\"mtime_ns\": 1778341982739967000, \"path\": \"c:\\\\users\\\\pisppus\\\\.platformio\\\\penv\\\\lib\\\\site-packages\\\\svgpathtools\\\\__init__.py\", \"size\": 1097}"}
 {"file": "arrow.svg", "hash": "efc3f7794814c746e6b39bbe770a040052c737fc847c29abbb3436c9d5c02282"}
 {"file": "battery.svg", "hash": "b809fe6559d97f79e53a53a821ce6a3e4995c90df3627e2c5db8b16d1086251f"}

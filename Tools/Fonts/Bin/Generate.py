@@ -22,18 +22,17 @@ from Psdf import (
 )
 
 def _out_fonts_root(project_dir: str) -> str:
-    return os.path.join(project_dir, "lib", "PipKit", "PipGUI", "Graphics", "Text", "Fonts")
+    return os.path.join(project_dir, "PipKit", "Graphics", "Text", "Fonts")
 
 
 def _load_config(project_dir: str):
-    """Load configuration from Tools/Fonts/config.py (required)."""
     cfg_path = os.path.join(project_dir, "Tools", "Fonts", "Config.py")
     if not os.path.isfile(cfg_path):
         raise FileNotFoundError(cfg_path)
 
     try:
         import importlib.util
-        spec = importlib.util.spec_from_file_location("pipgui_fonts_config", cfg_path)
+        spec = importlib.util.spec_from_file_location("pipkit_fonts_config", cfg_path)
         cfg = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(cfg)
         return cfg, cfg_path
@@ -94,7 +93,6 @@ def _normalize_kerning_pairs(atlas: dict, ent: dict) -> list:
         items.append({"left": left, "right": right, "adjust256": adjust})
     return items
 def _build_charset_from_glyphs(glyphs: list) -> str:
-    """Build charset.txt content from a list of ranges/singles."""
     lines = []
     for entry in glyphs:
         if isinstance(entry, list):
@@ -232,7 +230,7 @@ def _gen_metrics_header(atlas: dict, font_ident: str, font_folder: str, font_ent
     out.append("\n")
     out.append(f"extern const uint8_t {font_folder}[];\n")
     out.append("\n")
-    out.append("namespace pipgui\n{")
+    out.append("namespace pipkit\n{")
     out.append(f"\nnamespace {ns_name}\n{{")
     out.append(f"\ninline constexpr uint16_t AtlasWidth = {width};")
     out.append(f"\ninline constexpr uint16_t AtlasHeight = {height};")
@@ -340,7 +338,7 @@ def _gen_fonts_metrics_hpp(font_idents: list) -> str:
     out.append("#pragma once\n")
     out.append("#include <cstdint>\n\n")
     
-    out.append("namespace pipgui\n{\n")
+    out.append("namespace pipkit\n{\n")
     out.append("namespace psdf_fonts\n{\n")
     out.append("enum FontId : uint16_t\n{\n")
     for i, name in enumerate(font_idents):
@@ -351,14 +349,14 @@ def _gen_fonts_metrics_hpp(font_idents: list) -> str:
     out.append(f"{len(font_idents)};\n")
     out.append("}\n}\n\n")
     
-    out.append("namespace pipgui\n{\n")
-    out.append("using FontId = ::pipgui::psdf_fonts::FontId;\n")
+    out.append("namespace pipkit\n{\n")
+    out.append("using FontId = ::pipkit::psdf_fonts::FontId;\n")
     for name in font_idents:
-        out.append(f"inline constexpr FontId Font{name} = ::pipgui::psdf_fonts::Font{name};\n")
+        out.append(f"inline constexpr FontId Font{name} = ::pipkit::psdf_fonts::Font{name};\n")
     out.append("}\n\n")
     
     for name in font_idents:
-        out.append(f"inline constexpr pipgui::FontId {name} = ::pipgui::psdf_fonts::Font{name};\n")
+        out.append(f"inline constexpr pipkit::FontId {name} = ::pipkit::psdf_fonts::Font{name};\n")
     
     return "".join(out)
 

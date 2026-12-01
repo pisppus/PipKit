@@ -30,7 +30,7 @@ def main() -> int:
         if choice == "Custom path":
             args.out = prompt_text("Output path", default=args.out)
 
-    verbose = os.environ.get("PIPGUI_TOOLS_VERBOSE", "0").strip().lower() in ("1", "true", "yes", "on")
+    verbose = os.environ.get("PIPKIT_TOOLS_VERBOSE", "0").strip().lower() in ("1", "true", "yes", "on")
     ensure_pynacl(verbose)
 
     from nacl import signing

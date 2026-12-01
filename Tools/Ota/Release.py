@@ -1,7 +1,7 @@
-﻿#!/usr/bin/env python3
-import argparse
+﻿import argparse
 import hashlib
 import json
+import re
 import os
 import shutil
 import sys
@@ -42,29 +42,30 @@ def _write_json(path: Path, obj: object) -> None:
 
 
 def _find_firmware_bins(repo_root: Path) -> list[Path]:
-    return sorted(repo_root.glob(".pio/build/*/firmware.bin"))
+    bins = []
+    for build_dir in sorted(repo_root.glob("build*")):
+        desc = build_dir / "project_description.json"
+        if not desc.exists():
+            continue
+        try:
+            app_bin = json.loads(desc.read_text(encoding="utf-8")).get("app_bin")
+        except Exception:
+            app_bin = None
+        if app_bin and (build_dir / app_bin).exists():
+            bins.append(build_dir / app_bin)
+    return bins
 
 
 def _detect_project_name(repo_root: Path, explicit: str | None) -> str:
     if explicit:
         return str(explicit).strip()
 
-    ini = repo_root / "platformio.ini"
-    if ini.exists():
+    cmake = repo_root / "CMakeLists.txt"
+    if cmake.exists():
         try:
-            text = ini.read_text(encoding="utf-8", errors="ignore").splitlines()
-            in_platformio = False
-            for line in text:
-                s = line.strip()
-                if not s or s.startswith(";") or s.startswith("#"):
-                    continue
-                if s.startswith("[") and s.endswith("]"):
-                    in_platformio = s.lower() == "[platformio]"
-                    continue
-                if in_platformio and s.lower().startswith("name"):
-                    parts = s.split("=", 1)
-                    if len(parts) == 2 and parts[1].strip():
-                        return parts[1].strip()
+            m = re.search(r"^\s*project\(\s*([A-Za-z0-9_.-]+)", cmake.read_text(encoding="utf-8", errors="ignore"), re.M)
+            if m:
+                return m.group(1)
         except Exception:
             pass
     return repo_root.name
@@ -129,7 +130,7 @@ def main() -> int:
     ap.add_argument("--interactive", action="store_true", help="Choose values from interactive menus")
     args, extra = ap.parse_known_args()
 
-    verbose = os.environ.get("PIPGUI_TOOLS_VERBOSE", "0").strip().lower() in ("1", "true", "yes", "on")
+    verbose = os.environ.get("PIPKIT_TOOLS_VERBOSE", "0").strip().lower() in ("1", "true", "yes", "on")
     repo_root = Path(__file__).resolve().parents[2]
 
     compact = [token[2:] if token.startswith("--") else token for token in extra]
@@ -145,7 +146,7 @@ def main() -> int:
             raise SystemExit(
                 "Usage:\n"
                 "  python Tools/Ota/Release.py\n"
-                "  python Tools/Ota/Release.py --.pio/build/<env>/firmware.bin --stable --\"Title\" --1.6.2 --https://<domain>/fw [--\"Notes\"]\n"
+                "  python Tools/Ota/Release.py --build/PipKit.bin --stable --\"Title\" --2.0.0 --https://<domain>/fw [--\"Notes\"]\n"
                 "  python Tools/Ota/Release.py --beta --interactive"
             )
         bin_arg, title_arg, version_arg, site_base_arg = compact[:4]
@@ -234,7 +235,6 @@ def main() -> int:
 
     _write_json(release_dir / "manifest.json", manifest)
 
-    # Update channel index: /<project>/<channel>/index.json
     chan_index_path = out_dir / project / channel / "index.json"
     chan_index = _read_json(chan_index_path) or {}
     releases = list(chan_index.get("releases", [])) if isinstance(chan_index.get("releases", []), list) else []
@@ -269,7 +269,6 @@ def main() -> int:
     }
     _write_json(chan_index_path, chan_index_out)
 
-    # Update project index: /<project>/index.json
     proj_index_path = out_dir / project / "index.json"
     proj_index = _read_json(proj_index_path) or {}
 

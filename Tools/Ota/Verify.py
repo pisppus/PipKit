@@ -1,5 +1,4 @@
-﻿#!/usr/bin/env python3
-import argparse
+﻿import argparse
 import hashlib
 import json
 import os
@@ -93,7 +92,7 @@ def main() -> int:
             raise SystemExit(
                 "Usage:\n"
                 "  python Tools/Ota/Verify.py\n"
-                "  python Tools/Ota/Verify.py --Tools/Ota/Out/<project>/stable/1.6.2/manifest.json [--Tools/Ota/Out/<project>/stable/1.6.2/fw.bin] [--<pubkey>]"
+                "  python Tools/Ota/Verify.py --Tools/Ota/Out/<project>/stable/2.0.0/manifest.json [--Tools/Ota/Out/<project>/stable/2.0.0/fw.bin] [--<pubkey>]"
             )
         manifest_src = compact[0]
         bin_src_arg = compact[1] if len(compact) == 2 else None
@@ -103,7 +102,7 @@ def main() -> int:
                 args.pubkey = compact[2]
 
 
-    verbose = os.environ.get("PIPGUI_TOOLS_VERBOSE", "0").strip().lower() in ("1", "true", "yes", "on")
+    verbose = os.environ.get("PIPKIT_TOOLS_VERBOSE", "0").strip().lower() in ("1", "true", "yes", "on")
 
     m = _read_manifest(manifest_src)
     for k in ("title", "version", "build", "size", "sha256", "url", "desc"):
